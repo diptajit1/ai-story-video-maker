@@ -17,17 +17,19 @@ async function convertWebMToMP4(webmBlob,onStatus=setStatus){
   if(!ffmpegEnginePromise){
     ffmpegEnginePromise=(async()=>{
       const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
+      const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
       const [{FFmpeg},{toBlobURL}]=await Promise.all([
-        import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
+        import(ffmpegBase+'/index.js'),
         import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js')
       ]);
       const ffmpeg=new FFmpeg();
-      const [coreURL,wasmURL]=await Promise.all([
+      const [coreURL,wasmURL,classWorkerURL]=await Promise.all([
         toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
-        toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
+        toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm'),
+        toBlobURL(ffmpegBase+'/worker.js','text/javascript')
       ]);
       try{
-        await ffmpeg.load({coreURL,wasmURL});
+        await ffmpeg.load({coreURL,wasmURL,classWorkerURL});
       }catch(error){
         ffmpeg.terminate();
         throw new Error('FFmpeg engine load failed: '+(error?.message||String(error))+'। Browser Console (F12) খুলে লাল error দেখুন।');
