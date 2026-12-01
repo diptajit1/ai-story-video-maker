@@ -33,3 +33,81 @@ async function convertWebMToMP4(webmBlob){
 async function createSEO(story,lang){setStatus('YouTube Title, Description ও Tags তৈরি হচ্ছে...',82);return postJSON('/api/youtube',{story:story.slice(0,18000),language:lang})}
 $('generate').addEventListener('click',async()=>{const source=$('sourceText').value.trim();if(!source){setStatus('প্রথমে আপনার Text লিখুন।');return}const btn=$('generate');btn.disabled=true;$('videoPanel').classList.add('hidden');$('seoPanel').classList.add('hidden');$('storyPanel').classList.add('hidden');try{finalStory=await makeStory(source,$('language').value,$('style').value);$('storyText').textContent=finalStory;$('storyPanel').classList.remove('hidden');setStatus('Story তৈরি হয়েছে। Voice তৈরি হচ্ছে...',30);const wav=await makeNarration(finalStory,$('voice').value);const wavURL=URL.createObjectURL(wav);$('audioDownload').href=wavURL;setStatus('Graphics Video render হচ্ছে। এই সময় পেজ খোলা রাখুন...',60);let video=await renderVideo(wav,finalStory);let ext='webm';try{video=await convertWebMToMP4(video);ext='mp4'}catch(convertError){console.warn('MP4 conversion unavailable; keeping WebM:',convertError);$('formatNote').textContent='এই browser/device-এ MP4 conversion চালু হয়নি; নিচের WebM ফাইলটি YouTube-এ সরাসরি upload করা যায়। Error: '+convertError.message}const videoURL=URL.createObjectURL(video);$('preview').src=videoURL;$('videoDownload').href=videoURL;$('videoDownload').download='ai-story-video.'+ext;$('videoDownload').textContent='⬇ Download Video ('+ext.toUpperCase()+')';$('videoPanel').classList.remove('hidden');const seo=await createSEO(finalStory,$('language').value);$('ytTitle').value=seo.title||'AI Story Video';$('ytDescription').value=seo.description||'';$('ytTags').value=(seo.tags||[]).join(', ');$('ytHashtags').value=(seo.hashtags||[]).join(' ');drawThumb(seo.thumbnailText||seo.title);$('seoPanel').classList.remove('hidden');setStatus('সম্পূর্ণ! Video, Narration, Thumbnail ও YouTube details তৈরি হয়েছে।',100)}catch(e){console.error(e);setStatus('সমস্যা: '+e.message+'\nVercel Function Logs এবং Gemini API quota পরীক্ষা করুন।')}finally{btn.disabled=false}});
 $('storyDownload').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([finalStory],{type:'text/plain;charset=utf-8'}));a.download='ai-story.txt';a.click()};$('seoCopy').onclick=async()=>{const s=`TITLE\n${$('ytTitle').value}\n\nDESCRIPTION\n${$('ytDescription').value}\n\nTAGS\n${$('ytTags').value}\n\nHASHTAGS\n${$('ytHashtags').value}`;await navigator.clipboard.writeText(s);setStatus('YouTube details clipboard-এ copy হয়েছে।',100)};
+
+
+/* Simple browser-based video + narration editor */
+(function setupVoiceEditor(){
+  const videoInput=$('editVideo'),audioInput=$('editAudio'),mergeBtn=$('mergeVoice');
+  if(!videoInput||!audioInput||!mergeBtn)return;
+  let outputURL='';
+  const status=$('mergeStatus');
+  mergeBtn.addEventListener('click',async()=>{
+    const videoFile=videoInput.files&&videoInput.files[0];
+    const audioFile=audioInput.files&&audioInput.files[0];
+    if(!videoFile||!audioFile){status.textContent='প্রথমে Video এবং Narration Audio—দুটোই upload করুন।';return}
+    if(videoFile.size+audioFile.size>500*1024*1024){status.textContent='দুটি file-এর মোট size 500 MB-এর বেশি। ছোট file ব্যবহার করুন।';return}
+    if(!window.MediaRecorder||!HTMLMediaElement.prototype.captureStream){status.textContent='দুঃখিত, আপনার browser video recording support করছে না। Chrome বা Edge-এর latest version ব্যবহার করুন।';return}
+    mergeBtn.disabled=true;
+    let videoURL='',audioURL='',audioCtx=null,recorder=null;
+    try{
+      status.textContent='Video ও Audio প্রস্তুত হচ্ছে...';
+      const video=$('mergedPreview');
+      videoURL=URL.createObjectURL(videoFile);
+      audioURL=URL.createObjectURL(audioFile);
+      const narration=new Audio(audioURL);
+      narration.preload='auto';
+      video.src=videoURL;
+      video.muted=false;
+      video.loop=true;
+      await Promise.all([
+        new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error('Video file খোলা যাচ্ছে না।'))}),
+        new Promise((resolve,reject)=>{narration.onloadedmetadata=resolve;narration.onerror=()=>reject(new Error('Audio file খোলা যাচ্ছে না।'))})
+      ]);
+      const videoStream=video.captureStream();
+      audioCtx=new AudioContext();
+      const videoAudio=audioCtx.createMediaElementSource(video);
+      const voiceAudio=audioCtx.createMediaElementSource(narration);
+      const mix=audioCtx.createMediaStreamDestination();
+      videoAudio.connect(mix);
+      voiceAudio.connect(mix);
+      videoAudio.connect(audioCtx.destination);
+      mix.stream.getAudioTracks().forEach(track=>videoStream.addTrack(track));
+      const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+      if(!mime)throw new Error('এই browser WebM recording support করছে না।');
+      recorder=new MediaRecorder(videoStream,{mimeType:mime});
+      const chunks=[];
+      recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+      const finished=new Promise((resolve,reject)=>{
+        recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));
+        recorder.onerror=e=>reject(e.error||new Error('Video recording ব্যর্থ হয়েছে।'));
+      });
+      await audioCtx.resume();
+      await video.play();
+      await narration.play();
+      status.textContent='Narration video-তে যোগ হচ্ছে... কাজ শেষ না হওয়া পর্যন্ত এই page বন্ধ করবেন না।';
+      recorder.start(1000);
+      await new Promise(resolve=>{narration.onended=resolve});
+      if(recorder.state!=='inactive')recorder.stop();
+      const result=await finished;
+      if(!result.size)throw new Error('তৈরি হওয়া video ফাঁকা। আবার চেষ্টা করুন।');
+      if(outputURL)URL.revokeObjectURL(outputURL);
+      outputURL=URL.createObjectURL(result);
+      video.pause();
+      video.loop=false;
+      video.src=outputURL;
+      video.classList.remove('hidden');
+      const link=$('mergedDownload');
+      link.href=outputURL;
+      link.classList.remove('hidden');
+      status.textContent='সম্পূর্ণ! নিচের Download Video with Narration link-এ click করুন।';
+    }catch(err){
+      if(recorder&&recorder.state!=='inactive')recorder.stop();
+      status.textContent='সমস্যা: '+(err&&err.message?err.message:String(err));
+    }finally{
+      if(audioCtx)try{await audioCtx.close()}catch(e){}
+      if(videoURL)URL.revokeObjectURL(videoURL);
+      if(audioURL)URL.revokeObjectURL(audioURL);
+      mergeBtn.disabled=false;
+    }
+  });
+})();
