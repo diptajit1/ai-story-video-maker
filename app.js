@@ -16,10 +16,10 @@ async function convertWebMToMP4(webmBlob,onStatus=setStatus){
   onStatus('MP4 converter চালু হচ্ছে... প্রথমবার প্রায় ৩০ MB download হতে পারে।',92);
   if(!ffmpegEnginePromise){
     ffmpegEnginePromise=(async()=>{
-      const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm';
+      const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
       const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
       const [{FFmpeg},{toBlobURL}]=await Promise.all([
-        import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js'),
+        import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
         import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js')
       ]);
       const workerResponse=await fetch(ffmpegBase+'/worker.js');
