@@ -18,5 +18,19 @@
 <section id="storyPanel" class="panel hidden"><h2>📝 Generated Story</h2><div id="storyText" style="white-space:pre-wrap;line-height:1.7"></div><button id="storyDownload" class="secondary">Download Story TXT</button></section>
 <section id="videoPanel" class="panel hidden"><h2>🎬 Your YouTube Video</h2><video id="preview" controls playsinline></video><div><a id="videoDownload" class="download" download="ai-story-video.webm">⬇ Download Video</a><a id="audioDownload" class="download" download="story-narration.wav">⬇ Download Narration WAV</a></div><p class="muted" id="formatNote">Video browser-compatible WebM format-এ তৈরি হবে। MP4 conversion চেষ্টা করা হবে; browser-এ converter চালু না হলে WebM YouTube-এ সরাসরি upload করা যায়।</p></section>
 <section id="seoPanel" class="panel hidden"><h2>🚀 YouTube Upload Details</h2><label>Title</label><textarea id="ytTitle" rows="2" style="min-height:60px"></textarea><label>Description</label><textarea id="ytDescription" rows="5" style="min-height:120px"></textarea><label>Tags</label><textarea id="ytTags" rows="2" style="min-height:70px"></textarea><label>Hashtags</label><textarea id="ytHashtags" rows="2" style="min-height:60px"></textarea><button id="seoCopy" class="secondary">Copy YouTube Details</button><h3>Thumbnail (1280 × 720)</h3><canvas id="thumb" width="1280" height="720"></canvas><a id="thumbDownload" class="download" download="youtube-thumbnail.png">⬇ Download Thumbnail</a></section>
-<footer>API key is used only on the server. Never put GEMINI_API_KEY in index.html.</footer>
+
+<section id="voiceEditor" class="panel">
+  <h2>🎧 নিজের Video-তে Narration যোগ করুন</h2>
+  <p class="muted">একটি Video এবং একটি Narration Audio upload করুন। তারপর Add Voice to Video চাপলে দুটো একসঙ্গে WebM Video হিসেবে download করতে পারবেন।</p>
+  <label for="editVideo">Upload Video</label>
+  <input id="editVideo" type="file" accept="video/*">
+  <label for="editAudio">Upload Narration Audio</label>
+  <input id="editAudio" type="file" accept="audio/*">
+  <button id="mergeVoice" type="button" style="width:100%;margin-top:18px">🎬 Add Voice to Video</button>
+  <div id="mergeStatus" class="status">Video ও Audio select করুন।</div>
+  <video id="mergedPreview" controls playsinline class="hidden"></video>
+  <a id="mergedDownload" class="download hidden" download="video-with-narration.webm">⬇ Download Video with Narration</a>
+  <p class="muted">নোট: এই browser-এ WebM format তৈরি হবে। Video ও Audio file-এর মোট size 500 MB-এর মধ্যে রাখুন।</p>
+</section>
+\n<footer>API key is used only on the server. Never put GEMINI_API_KEY in index.html.</footer>
 </main><script src="/app.js"></script></body></html>
