@@ -16,38 +16,26 @@ async function convertWebMToMP4(webmBlob,onStatus=setStatus){
   onStatus('MP4 converter চালু হচ্ছে... প্রথমবার প্রায় ৩০ MB download হতে পারে।',92);
   if(!ffmpegEnginePromise){
     ffmpegEnginePromise=(async()=>{
-      const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
       const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';
       const [{FFmpeg},{toBlobURL}]=await Promise.all([
         import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
         import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js')
       ]);
-      const workerResponse=await fetch(ffmpegBase+'/worker.js');
-      if(!workerResponse.ok)throw new Error('FFmpeg worker download হয়নি ('+workerResponse.status+').');
-      let workerSource=await workerResponse.text();
-      workerSource=workerSource
-        .replaceAll('"./const.js"','"'+ffmpegBase+'/const.js"')
-        .replaceAll("'./const.js'","'"+ffmpegBase+"/const.js'")
-        .replaceAll('"./errors.js"','"'+ffmpegBase+'/errors.js"')
-        .replaceAll("'./errors.js'","'"+ffmpegBase+"/errors.js'");
-      const classWorkerURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
       const ffmpeg=new FFmpeg();
+      const [coreURL,wasmURL]=await Promise.all([
+        toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
+        toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
+      ]);
       try{
-        const [coreURL,wasmURL]=await Promise.all([
-          toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
-          toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
-        ]);
-        await ffmpeg.load({classWorkerURL,coreURL,wasmURL});
-        return {ffmpeg,classWorkerURL};
+        await ffmpeg.load({coreURL,wasmURL});
       }catch(error){
-        URL.revokeObjectURL(classWorkerURL);
         ffmpeg.terminate();
-        throw error;
+        throw new Error('FFmpeg engine load failed: '+(error?.message||String(error))+'। Browser Console (F12) খুলে লাল error দেখুন।');
       }
+      return ffmpeg;
     })().catch(error=>{ffmpegEnginePromise=null;throw error});
   }
-  const engine=await ffmpegEnginePromise;
-  const ffmpeg=engine.ffmpeg;
+  const ffmpeg=await ffmpegEnginePromise;
   const inputName='input-'+Date.now()+'.webm';
   const outputName='output-'+Date.now()+'.mp4';
   try{
@@ -67,7 +55,6 @@ async function convertWebMToMP4(webmBlob,onStatus=setStatus){
     try{await ffmpeg.deleteFile(outputName)}catch(e){}
   }
 }
-
 async function createSEO(story,lang){setStatus('YouTube Title, Description ও Tags তৈরি হচ্ছে...',82);return postJSON('/api/youtube',{story:story.slice(0,18000),language:lang})}
 $('generate').addEventListener('click',async()=>{const source=$('sourceText').value.trim();if(!source){setStatus('প্রথমে আপনার Text লিখুন।');return}const btn=$('generate');btn.disabled=true;$('videoPanel').classList.add('hidden');$('seoPanel').classList.add('hidden');$('storyPanel').classList.add('hidden');try{finalStory=await makeStory(source,$('language').value,$('style').value);$('storyText').textContent=finalStory;$('storyPanel').classList.remove('hidden');setStatus('Story তৈরি হয়েছে। Voice তৈরি হচ্ছে...',30);const wav=await makeNarration(finalStory,$('voice').value);const wavURL=URL.createObjectURL(wav);$('audioDownload').href=wavURL;setStatus('Graphics Video render হচ্ছে। এই সময় পেজ খোলা রাখুন...',60);let video=await renderVideo(wav,finalStory);video=await convertWebMToMP4(video);const ext='mp4';$('formatNote').textContent='MP4 (H.264 video + AAC audio) তৈরি হয়েছে। YouTube, mobile এবং editing software-এ ব্যবহার করতে পারবেন।';const videoURL=URL.createObjectURL(video);$('preview').src=videoURL;$('videoDownload').href=videoURL;$('videoDownload').download='ai-story-video.'+ext;$('videoDownload').textContent='⬇ Download Video ('+ext.toUpperCase()+')';$('videoPanel').classList.remove('hidden');const seo=await createSEO(finalStory,$('language').value);$('ytTitle').value=seo.title||'AI Story Video';$('ytDescription').value=seo.description||'';$('ytTags').value=(seo.tags||[]).join(', ');$('ytHashtags').value=(seo.hashtags||[]).join(' ');drawThumb(seo.thumbnailText||seo.title);$('seoPanel').classList.remove('hidden');setStatus('সম্পূর্ণ! Video, Narration, Thumbnail ও YouTube details তৈরি হয়েছে।',100)}catch(e){console.error('Story video generation error:',e);const detail=e?.message||e?.stack||String(e??'Unknown error (empty rejection)');setStatus('সমস্যা: '+detail+'\nআরও তথ্যের জন্য Browser Console (F12) দেখুন।')}finally{btn.disabled=false}});
 $('storyDownload').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([finalStory],{type:'text/plain;charset=utf-8'}));a.download='ai-story.txt';a.click()};$('seoCopy').onclick=async()=>{const s=`TITLE\n${$('ytTitle').value}\n\nDESCRIPTION\n${$('ytDescription').value}\n\nTAGS\n${$('ytTags').value}\n\nHASHTAGS\n${$('ytHashtags').value}`;await navigator.clipboard.writeText(s);setStatus('YouTube details clipboard-এ copy হয়েছে।',100)};
