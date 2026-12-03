@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);let finalStory='';
 function setStatus(t,p){$('status').textContent=t;if(p!==undefined)$('progressBar').style.width=Math.max(0,Math.min(100,p))+'%'}
 function splitText(text,max=6500){const out=[];let rest=text.trim();while(rest.length>max){let cut=Math.max(rest.lastIndexOf('\n',max),rest.lastIndexOf('।',max),rest.lastIndexOf('.',max),rest.lastIndexOf(' ',max));if(cut<max*.55)cut=max;out.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}if(rest)out.push(rest);return out}
-async function postJSON(url,body){let r;const timeout=url.includes('/api/story')?180000:url.includes('/api/voice')?120000:url.includes('/api/youtube')?90000:15000;try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)})}catch(err){if(err?.name==='TimeoutError'||err?.name==='AbortError')throw new Error(url+' response timeout ('+Math.round(timeout/1000)+' seconds). Gemini/API সাড়া দিতে দেরি করছে; আবার চেষ্টা করুন।');throw new Error('Network error calling '+url+': '+(err?.message||String(err)))}const raw=await r.text();let j={};try{j=raw?JSON.parse(raw):{}}catch(parseError){throw new Error(url+' returned non-JSON response (HTTP '+r.status+'): '+raw.slice(0,300))}if(!r.ok)throw new Error(j.error||j.message||('HTTP '+r.status+' from '+url));return j}
+async function postJSON(url,body){let r;const timeout=url.includes('/api/story')?180000:url.includes('/api/voice')?120000:url.includes('/api/youtube')?90000:url.includes('/api/nature')?25000:15000;try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)})}catch(err){if(err?.name==='TimeoutError'||err?.name==='AbortError')throw new Error(url+' response timeout ('+Math.round(timeout/1000)+' seconds). Gemini/API সাড়া দিতে দেরি করছে; আবার চেষ্টা করুন।');throw new Error('Network error calling '+url+': '+(err?.message||String(err)))}const raw=await r.text();let j={};try{j=raw?JSON.parse(raw):{}}catch(parseError){throw new Error(url+' returned non-JSON response (HTTP '+r.status+'): '+raw.slice(0,300))}if(!r.ok)throw new Error(j.error||j.message||('HTTP '+r.status+' from '+url));return j}
 async function makeStory(source,lang,style){const parts=splitText(source);let all='',previous='';for(let i=0;i<parts.length;i++){setStatus(`Story তৈরি হচ্ছে: অংশ ${i+1}/${parts.length}`,5+25*i/parts.length);const r=await postJSON('/api/story',{text:parts[i],language:lang,style,part:i+1,total:parts.length,previousEnding:previous});all+=(all?'\n\n':'')+r.story;previous=r.story.slice(-1400)}return all}
 function splitNarration(text,max=3000){return splitText(text,max)}
 function b64ToBytes(b64){const bin=atob(b64),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a}
@@ -10,7 +10,15 @@ function wavBlob(pcm,sampleRate=24000){const h=new ArrayBuffer(44),v=new DataVie
 async function makeNarration(story,voice,language){const chunks=splitNarration(story);const audio=[];for(let i=0;i<chunks.length;i++){setStatus(`Voice তৈরি হচ্ছে: অংশ ${i+1}/${chunks.length}`,30+25*i/chunks.length);const r=await postJSON('/api/voice',{text:chunks[i],voice,language});audio.push(b64ToBytes(r.audio));}return wavBlob(joinPCM(audio),24000)}
 function drawThumb(title){const c=$('thumb'),x=c.getContext('2d'),g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#20113f');g.addColorStop(.55,'#6540b8');g.addColorStop(1,'#e27b65');x.fillStyle=g;x.fillRect(0,0,1280,720);for(let i=0;i<22;i++){x.beginPath();x.arc((i*173)%1280,(i*97)%720,20+(i%5)*12,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.09)';x.fill()}x.fillStyle='#fff';x.font='bold 68px Arial';x.textAlign='center';const words=(title||'একটি অসাধারণ গল্প').split(' ');let lines=[],line='';for(const w of words){let t=(line+' '+w).trim();if(x.measureText(t).width>1050){lines.push(line);line=w}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>x.fillText(l,640,300+i*90));x.font='30px Arial';x.fillText('AI STORY • বাংলা গল্প',640,610);$('thumbDownload').href=c.toDataURL('image/png')}
 async function findSceneImages(story){
- const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12),chosen=sentences.slice(0,10),scenes=new Array(chosen.length);
+ const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12);
+ const totalScenes=50,chosen=[];
+ for(let i=0;i<totalScenes;i++){
+  const from=Math.floor(i*sentences.length/totalScenes);
+  const to=Math.max(from+1,Math.floor((i+1)*sentences.length/totalScenes));
+  const part=sentences.slice(from,to).join(' ').trim();
+  chosen.push(part||sentences[i%Math.max(1,sentences.length)]||story.slice(0,500));
+ }
+ const scenes=new Array(chosen.length);
  let next=0,done=0;
  async function worker(){
   while(true){
@@ -20,28 +28,28 @@ async function findSceneImages(story){
     const result=await postJSON('/api/nature',{text:sentence,sceneIndex:i});
     if(result.videoUrl){
      const video=document.createElement('video');video.crossOrigin='anonymous';video.muted=true;video.playsInline=true;video.loop=true;video.preload='metadata';
-     await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Pixabay video metadata timeout')),6000);video.onloadedmetadata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(new Error('Pixabay video cannot be loaded by browser'))};video.src=result.videoUrl;video.load()});
+     await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Pixabay video metadata timeout')),7000);video.onloadedmetadata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(new Error('Pixabay video cannot be loaded by browser'))};video.src=result.videoUrl;video.load()});
      if(video.videoWidth>=1280&&video.videoHeight>=720){
-      video.play().catch(()=>{});media={video,credit:result.credit,sourceUrl:result.sourceUrl};
+      media={video,credit:result.credit,sourceUrl:result.sourceUrl};
      }else{video.removeAttribute('src');video.load()}
     }
    }catch(error){console.warn('Nature-only stock clip unavailable for scene '+(i+1),error)}
    scenes[i]={text:sentence,...(media||{})};done++;
-   setStatus('Pixabay থেকে মানুষবিহীন প্রাকৃতিক ভিডিও খোঁজা হচ্ছে: '+done+'/'+chosen.length,62+5*done/Math.max(1,chosen.length));
+   setStatus('গল্পের সঙ্গে মিলিয়ে প্রকৃতির ভিডিও খোঁজা হচ্ছে: '+done+'/'+chosen.length,62+5*done/chosen.length);
   }
  }
- const workers=Promise.all(Array.from({length:Math.min(4,chosen.length)},()=>worker()));
- await Promise.race([workers,new Promise(resolve=>setTimeout(resolve,35000))]);
+ const workers=Promise.all(Array.from({length:6},()=>worker()));
+ await Promise.race([workers,new Promise(resolve=>setTimeout(resolve,150000))]);
  for(let i=0;i<chosen.length;i++)if(!scenes[i])scenes[i]={text:chosen[i].trim()};
- setStatus('১০/১০ দৃশ্য খোঁজা শেষ। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);
- return scenes.length?scenes:[{text:story}];
+ setStatus('৫০/৫০ দৃশ্যের খোঁজ শেষ। এখন narration audio প্রস্তুত করা হচ্ছে...',68);
+ return scenes;
 }
 function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
  return new Promise(async(resolve,reject)=>{
   let audioURL='';
   try{
    setStatus('Pixabay থেকে মানুষবিহীন HD প্রাকৃতিক ভিডিও খোঁজা হচ্ছে...',62);
-   const scenes=await findSceneImages(story);setStatus('১০/১০ দৃশ্য খোঁজা শেষ। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+   const scenes=await findSceneImages(story);setStatus('৫০টি দৃশ্য প্রস্তুত। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
    const ctx=canvas.getContext('2d'),audioCtx=new AudioContext();audioURL=URL.createObjectURL(audioBlob);
    setStatus('Narration WAV পরীক্ষা ও Decode হচ্ছে... ফাইলের আকার: '+(audioBlob.size/1024/1024).toFixed(1)+' MB',70);
    let audioBuffer,decodeTimer;
@@ -82,10 +90,10 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
      }
      function frame(now){
       if(!start)start=now;const elapsed=(now-start)/1000,index=Math.min(scenes.length-1,Math.floor(elapsed/duration*scenes.length)),local=(elapsed/duration*scenes.length)-index,scene=scenes[index];
-      drawCover(scene,local);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.font='bold 48px Arial';const words=scene.text.split(/\s+/);let lines=[],line='';for(const word of words){const test=(line+' '+word).trim();if(ctx.measureText(test).width>1500){lines.push(line);line=word}else line=test}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,960,820+i*70));ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='24px Arial';ctx.fillText('গল্পের দৃশ্য '+(index+1)+' / '+scenes.length,960,1010);
+      if(scene.video&&scene.video!==activeSceneVideo){if(activeSceneVideo)activeSceneVideo.pause();activeSceneVideo=scene.video;activeSceneVideo.play().catch(()=>{})}else if(!scene.video&&activeSceneVideo){activeSceneVideo.pause();activeSceneVideo=null}drawCover(scene,local);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.font='bold 48px Arial';const words=scene.text.split(/\s+/);let lines=[],line='';for(const word of words){const test=(line+' '+word).trim();if(ctx.measureText(test).width>1500){lines.push(line);line=word}else line=test}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,960,820+i*70));ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='24px Arial';ctx.fillText('গল্পের দৃশ্য '+(index+1)+' / '+scenes.length,960,1010);
       if(elapsed<duration)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf)
      }
-     scenes.forEach(s=>{if(s.video)s.video.play().catch(()=>{})});
+     let activeSceneVideo=null;
      setStatus('Canvas ও MediaRecorder চালু করা হচ্ছে...',74);await Promise.race([audioCtx.resume(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('AudioContext resume 10 সেকেন্ডেও শেষ হয়নি। Generate button-এর click permission হারিয়ে যেতে পারে।')),10000))]);setStatus('MediaRecorder শুরু হচ্ছে...',76);rec.start(1000);requestAnimationFrame(frame);setStatus('ভিডিও রেকর্ডিং চলছে। Narration যোগ হচ্ছে...',78);narrationSource.onended=()=>{setStatus('Narration শেষ। ভিডিও ফাইল তৈরি হচ্ছে...',96);setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500)};narrationSource.start();
     }catch(err){try{await audioCtx.close()}catch(closeError){}if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
   }catch(err){if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
