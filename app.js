@@ -86,7 +86,7 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
       if(elapsed<duration)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf)
      }
      scenes.forEach(s=>{if(s.video)s.video.play().catch(()=>{})});
-     rec.start(1000);requestAnimationFrame(frame);await audioCtx.resume();narrationSource.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500);narrationSource.start();
+     setStatus('Canvas ও MediaRecorder চালু করা হচ্ছে...',74);await Promise.race([audioCtx.resume(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('AudioContext resume 10 সেকেন্ডেও শেষ হয়নি। Generate button-এর click permission হারিয়ে যেতে পারে।')),10000))]);setStatus('MediaRecorder শুরু হচ্ছে...',76);rec.start(1000);requestAnimationFrame(frame);setStatus('ভিডিও রেকর্ডিং চলছে। Narration যোগ হচ্ছে...',78);narrationSource.onended=()=>{setStatus('Narration শেষ। ভিডিও ফাইল তৈরি হচ্ছে...',96);setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500)};narrationSource.start();
     }catch(err){try{await audioCtx.close()}catch(closeError){}if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
   }catch(err){if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
  });
