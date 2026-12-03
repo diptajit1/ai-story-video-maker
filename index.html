@@ -2,9 +2,10 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='85'%3E📖%3C/text%3E%3C/svg%3E">
 <title>AI Story Video Maker</title>
 <style>
-:root{--p:#6841c6;--bg:#f3efff;--ink:#211b32}*{box-sizing:border-box}body{margin:0;padding:22px;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink)}main{max-width:900px;margin:auto;background:#fff;padding:26px;border-radius:18px;box-shadow:0 8px 35px #27115b16}h1{color:var(--p);text-align:center;margin:4px 0 8px}.sub{text-align:center;color:#655d75}label{display:block;font-weight:700;margin:18px 0 8px}textarea,select,input{width:100%;padding:13px;border:1px solid #d5cfe4;border-radius:9px;font-size:16px}textarea{min-height:190px;resize:vertical}button{border:0;border-radius:9px;background:var(--p);color:white;padding:13px 18px;font-size:16px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:#eee9fa;color:#39266d}.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1}.muted{color:#756e80;font-size:13px;line-height:1.5}.status{white-space:pre-wrap;background:#f7f4ff;padding:12px;border-radius:9px;margin-top:14px}.progress{height:9px;background:#eee;border-radius:20px;overflow:hidden;margin-top:10px}.progress>div{height:100%;width:0;background:var(--p);transition:width .2s}.panel{border:1px solid #e7e1f1;border-radius:12px;padding:16px;margin-top:18px}.hidden{display:none}video{width:100%;background:#171324;border-radius:10px;margin-top:12px}.download{display:inline-block;margin:10px 12px 0 0;color:var(--p);font-weight:bold}.pill{display:inline-block;background:#eee9fa;padding:5px 10px;border-radius:30px;font-size:12px}#thumb{width:100%;max-width:500px;border-radius:8px;display:block;margin-top:10px}footer{text-align:center;color:#8b8495;font-size:12px;margin-top:22px}@media(max-width:600px){body{padding:10px}main{padding:17px}.row>*{flex-basis:100%}}
+:root{--p:#6841c6;--bg:#f3efff;--ink:#211b32}*{box-sizing:border-box}body{margin:0;padding:22px;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink)}main{max-width:900px;margin:auto;background:#fff;padding:26px;border-radius:18px;box-shadow:0 8px 35px #27115b16}h1{color:var(--p);text-align:center;margin:4px 0 8px}.sub{text-align:center;color:#655d75}label{display:block;font-weight:700;margin:18px 0 8px}textarea,select,input{width:100%;padding:13px;border:1px solid #d5cfe4;border-radius:9px;font-size:16px}textarea{min-height:190px;resize:vertical}button{border:0;border-radius:9px;background:var(--p);color:white;padding:13px 18px;font-size:16px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:#eee9fa;color:#39266d}.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1}.muted{color:#756e80;font-size:13px;line-height:1.5} .status{white-space:pre-wrap;background:#f7f4ff;padding:12px;border-radius:9px;margin-top:14px}.progress{height:9px;background:#eee;border-radius:20px;overflow:hidden;margin-top:10px}.progress>div{height:100%;width:0;background:var(--p);transition:width .2s}.panel{border:1px solid #e7e1f1;border-radius:12px;padding:16px;margin-top:18px}.hidden{display:none}video{width:100%;background:#171324;border-radius:10px;margin-top:12px}.download{display:inline-block;margin:10px 12px 0 0;color:var(--p);font-weight:bold}.pill{display:inline-block;background:#eee9fa;padding:5px 10px;border-radius:30px;font-size:12px}#thumb{width:100%;max-width:500px;border-radius:8px;display:block;margin-top:10px}footer{text-align:center;color:#8b8495;font-size:12px;margin-top:22px}@media(max-width:600px){body{padding:10px}main{padding:17px}.row>*{flex-basis:100%}}
 </style></head>
 <body><main>
 <h1>📖 AI Story Video Maker</h1><p class="sub">Text থেকে Story, Voice Narration এবং YouTube Video তৈরি করুন</p>
@@ -18,19 +19,16 @@
 <section id="storyPanel" class="panel hidden"><h2>📝 Generated Story</h2><div id="storyText" style="white-space:pre-wrap;line-height:1.7"></div><button id="storyDownload" class="secondary">Download Story TXT</button></section>
 <section id="videoPanel" class="panel hidden"><h2>🎬 Your YouTube Video</h2><video id="preview" controls playsinline></video><div><a id="videoDownload" class="download" download="ai-story-video.mp4">⬇ Download Video</a><a id="audioDownload" class="download" download="story-narration.wav">⬇ Download Narration WAV</a></div><p class="muted" id="formatNote">গল্পের সঙ্গে মানানসই বিনামূল্যের ছবি, Zoom/Motion এবং Background Music দিয়ে WebM ভিডিও তৈরি হবে।</p></section>
 <section id="seoPanel" class="panel hidden"><h2>🚀 YouTube Upload Details</h2><label>Title</label><textarea id="ytTitle" rows="2" style="min-height:60px"></textarea><label>Description</label><textarea id="ytDescription" rows="5" style="min-height:120px"></textarea><label>Tags</label><textarea id="ytTags" rows="2" style="min-height:70px"></textarea><label>Hashtags</label><textarea id="ytHashtags" rows="2" style="min-height:60px"></textarea><button id="seoCopy" class="secondary">Copy YouTube Details</button><h3>Thumbnail (1280 × 720)</h3><canvas id="thumb" width="1280" height="720"></canvas><a id="thumbDownload" class="download" download="youtube-thumbnail.png">⬇ Download Thumbnail</a></section>
-
 <section id="voiceEditor" class="panel">
   <h2>🎧 নিজের Video-তে Narration যোগ করুন</h2>
   <p class="muted">একটি Video এবং একটি Narration Audio upload করুন। তারপর Add Voice to Video চাপলে দুটো একসঙ্গে WebM Video হিসেবে download করতে পারবেন।</p>
-  <label for="editVideo">Upload Video</label>
-  <input id="editVideo" type="file" accept="video/*">
-  <label for="editAudio">Upload Narration Audio</label>
-  <input id="editAudio" type="file" accept="audio/*">
+  <label for="editVideo">Upload Video</label><input id="editVideo" type="file" accept="video/*">
+  <label for="editAudio">Upload Narration Audio</label><input id="editAudio" type="file" accept="audio/*">
   <button id="mergeVoice" type="button" style="width:100%;margin-top:18px">🎬 Add Voice to Video</button>
   <div id="mergeStatus" class="status">Video ও Audio select করুন।</div>
   <video id="mergedPreview" controls playsinline class="hidden"></video>
   <a id="mergedDownload" class="download hidden" download="video-with-narration.webm">⬇ Download WebM Video with Narration</a>
   <p class="muted">নোট: MP4 converter লাগে না। এই browser-based editor WebM তৈরি করে। Video ও Audio file-এর মোট size 500 MB-এর মধ্যে রাখুন।</p>
 </section>
-\n<footer>API key is used only on the server. Never put GEMINI_API_KEY in index.html.</footer>
+<footer>API key is used only on the server. Never put GEMINI_API_KEY in index.html.</footer>
 </main><script src="/app.js"></script></body></html>
