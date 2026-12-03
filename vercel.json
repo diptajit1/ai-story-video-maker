@@ -1,8 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/story.js": {"maxDuration": 300},
-    "api/voice.js": {"maxDuration": 300},
-    "api/youtube.js": {"maxDuration": 120}
+    "api/story.js": {
+      "maxDuration": 300
+    },
+    "api/voice.js": {
+      "maxDuration": 300
+    },
+    "api/youtube.js": {
+      "maxDuration": 120
+    },
+    "api/nature.js": {
+      "maxDuration": 30
+    }
   }
 }
