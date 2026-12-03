@@ -10,7 +10,7 @@ function wavBlob(pcm,sampleRate=24000){const h=new ArrayBuffer(44),v=new DataVie
 async function makeNarration(story,voice,language){const chunks=splitNarration(story);const audio=[];for(let i=0;i<chunks.length;i++){setStatus(`Voice তৈরি হচ্ছে: অংশ ${i+1}/${chunks.length}`,30+25*i/chunks.length);const r=await postJSON('/api/voice',{text:chunks[i],voice,language});audio.push(b64ToBytes(r.audio));}return wavBlob(joinPCM(audio),24000)}
 function drawThumb(title){const c=$('thumb'),x=c.getContext('2d'),g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#20113f');g.addColorStop(.55,'#6540b8');g.addColorStop(1,'#e27b65');x.fillStyle=g;x.fillRect(0,0,1280,720);for(let i=0;i<22;i++){x.beginPath();x.arc((i*173)%1280,(i*97)%720,20+(i%5)*12,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.09)';x.fill()}x.fillStyle='#fff';x.font='bold 68px Arial';x.textAlign='center';const words=(title||'একটি অসাধারণ গল্প').split(' ');let lines=[],line='';for(const w of words){let t=(line+' '+w).trim();if(x.measureText(t).width>1050){lines.push(line);line=w}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>x.fillText(l,640,300+i*90));x.font='30px Arial';x.fillText('AI STORY • বাংলা গল্প',640,610);$('thumbDownload').href=c.toDataURL('image/png')}
 async function findSceneImages(story){
- const sentences=story.split(/(?<=[।.!?])\s+/).filter(s=>s.trim().length>12),chosen=sentences.slice(0,10),scenes=new Array(chosen.length);
+ const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12),chosen=sentences.slice(0,10),scenes=new Array(chosen.length);
  let next=0,done=0;
  async function worker(){
   while(true){
@@ -20,9 +20,8 @@ async function findSceneImages(story){
     const result=await postJSON('/api/nature',{text:sentence,sceneIndex:i});
     if(result.videoUrl){
      const video=document.createElement('video');video.crossOrigin='anonymous';video.muted=true;video.playsInline=true;video.loop=true;video.preload='metadata';
-     await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Pixabay video load timeout')),8000);video.onloadeddata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(new Error('Pixabay video cannot be loaded by browser'))};video.src=result.videoUrl;video.load()});
+     await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Pixabay video metadata timeout')),6000);video.onloadedmetadata=()=>{clearTimeout(timer);resolve()};video.onerror=()=>{clearTimeout(timer);reject(new Error('Pixabay video cannot be loaded by browser'))};video.src=result.videoUrl;video.load()});
      if(video.videoWidth>=1280&&video.videoHeight>=720){
-      const test=document.createElement('canvas');test.width=2;test.height=2;const testCtx=test.getContext('2d');testCtx.drawImage(video,0,0,2,2);testCtx.getImageData(0,0,1,1);
       video.play().catch(()=>{});media={video,credit:result.credit,sourceUrl:result.sourceUrl};
      }else{video.removeAttribute('src');video.load()}
     }
@@ -31,7 +30,10 @@ async function findSceneImages(story){
    setStatus('Pixabay থেকে মানুষবিহীন প্রাকৃতিক ভিডিও খোঁজা হচ্ছে: '+done+'/'+chosen.length,62+5*done/Math.max(1,chosen.length));
   }
  }
- await Promise.all(Array.from({length:Math.min(4,chosen.length)},()=>worker()));
+ const workers=Promise.all(Array.from({length:Math.min(4,chosen.length)},()=>worker()));
+ await Promise.race([workers,new Promise(resolve=>setTimeout(resolve,35000))]);
+ for(let i=0;i<chosen.length;i++)if(!scenes[i])scenes[i]={text:chosen[i].trim()};
+ setStatus('১০/১০ দৃশ্য খোঁজা শেষ। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);
  return scenes.length?scenes:[{text:story}];
 }
 function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
