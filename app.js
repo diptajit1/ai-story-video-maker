@@ -40,8 +40,10 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
   try{
    setStatus('Pixabay থেকে মানুষবিহীন HD প্রাকৃতিক ভিডিও খোঁজা হচ্ছে...',62);
    const scenes=await findSceneImages(story),canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
-   const ctx=canvas.getContext('2d'),audio=new Audio();audioURL=URL.createObjectURL(audioBlob);audio.src=audioURL;audio.preload='auto';
+   const ctx=canvas.getContext('2d'),audio=new Audio();audioURL=URL.createObjectURL(audioBlob);audio.preload='auto';
+   let metadataTimer=setTimeout(()=>reject(new Error('Narration audio metadata load timeout (20 seconds). Audio file load হচ্ছে না।')),20000);
    audio.onloadedmetadata=async()=>{
+    clearTimeout(metadataTimer);
     try{
      const duration=audio.duration;if(!Number.isFinite(duration)||duration<=0)throw new Error('Narration audio duration পাওয়া যায়নি।');
      const stream=canvas.captureStream(30),audioCtx=new AudioContext(),narrationSource=audioCtx.createMediaElementSource(audio),mix=audioCtx.createMediaStreamDestination();
@@ -78,7 +80,8 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
      rec.start(1000);requestAnimationFrame(frame);await audioCtx.resume();await audio.play();audio.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500);
     }catch(err){URL.revokeObjectURL(audioURL);reject(err)}
    };
-   audio.onerror=()=>{URL.revokeObjectURL(audioURL);reject(new Error('Narration WAV load করা যায়নি'))};
+   audio.onerror=()=>{clearTimeout(metadataTimer);URL.revokeObjectURL(audioURL);reject(new Error('Narration WAV load করা যায়নি'))};
+   audio.src=audioURL;audio.load();
   }catch(err){if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
  });
 }
