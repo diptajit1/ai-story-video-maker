@@ -9,22 +9,25 @@ export default async function handler(req,res){
   if(!text||typeof text!=='string')return res.status(400).json({error:'Narration text দিন।'});
   if(text.length>3500)return res.status(413).json({error:'Voice অংশটি খুব বড়। 3500 characters-এর মধ্যে পাঠান।'});
   const v=allowed.includes(voice)?voice:'Kore';
-  const instruction=language==='Bengali'
-   ?'আপনি একজন বাংলা গল্পকথক। আপনার একমাত্র কাজ হলো contents-এ দেওয়া গল্পের লেখাটি হুবহু, স্বাভাবিক ও ধীর গতিতে পড়ে শোনানো। contents-এর বাইরে কোনো শব্দ বলবেন না। কোনো ভূমিকা, সম্বোধন, নির্দেশ, ব্যাখ্যা, শিরোনাম, শুরু বা শেষের ঘোষণা, ইংরেজি কথা, কিংবা অতিরিক্ত বাক্য বলবেন না। গল্পের প্রথম শব্দ থেকেই সরাসরি শুরু করবেন এবং শেষ শব্দের পর থামবেন। বাক্যের মাঝে স্বাভাবিক বিরতি দিন; আবেগ অনুযায়ী কোমল ও স্পষ্ট কণ্ঠ ব্যবহার করুন।'
-   :'You are a story narrator. Read only the story text supplied in the user content, starting with its first word and stopping after its last word. Do not say any introduction, greeting, instruction, title, explanation, announcement, or extra words. Use a natural, unhurried, expressive voice with clear pronunciation and short pauses.';
+  const style=language==='Bengali'
+   ?'Natural Bengali story narration, slow and unhurried pace, warm expressive storyteller voice, clear Bengali pronunciation, gentle pauses at sentence endings. Speak the transcript verbatim and do not add anything.'
+   :'Natural expressive storytelling, slow unhurried pace, clear pronunciation, gentle pauses at sentence endings. Speak the transcript verbatim and do not add anything.';
   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key=${key}`,{
    method:'POST',
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
-    systemInstruction:{parts:[{text:instruction}]},
-    contents:[{role:'user',parts:[{text}]}],
+    contents:[{role:'user',parts:[{text,speechMetadata:{style}}]}],
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:v}}}}
    })
   });
   const j=await r.json();
   if(!r.ok)throw new Error(j.error?.message||`Gemini TTS error ${r.status}`);
-  const audio=j.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.data)?.inlineData?.data;
-  if(!audio)throw new Error('Gemini TTS audio ফেরত দেয়নি।');
-  return res.status(200).json({audio,mimeType:'audio/pcm;rate=24000'});
+  const part=j.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.data);
+  if(!part)throw new Error('Gemini TTS audio ফেরত দেয়নি।');
+  let bytes=Buffer.from(part.inlineData.data,'base64');
+  // Gemini 3.8 unary TTS returns a complete WAV. The browser combines PCM chunks,
+  // so remove the standard 44-byte WAV header before returning each chunk.
+  if(bytes.length>44&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WAVE')bytes=bytes.subarray(44);
+  return res.status(200).json({audio:bytes.toString('base64'),mimeType:'audio/pcm;rate=24000'});
  }catch(e){return res.status(500).json({error:e.message||'Voice generation failed'})}
 }
