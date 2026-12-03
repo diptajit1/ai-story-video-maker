@@ -39,7 +39,7 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
   let audioURL='';
   try{
    setStatus('Pixabay থেকে মানুষবিহীন HD প্রাকৃতিক ভিডিও খোঁজা হচ্ছে...',62);
-   const scenes=await findSceneImages(story),canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+   const scenes=await findSceneImages(story);setStatus('১০/১০ দৃশ্য খোঁজা শেষ। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
    const ctx=canvas.getContext('2d'),audio=new Audio();audioURL=URL.createObjectURL(audioBlob);audio.preload='auto';
    let metadataTimer=setTimeout(()=>reject(new Error('Narration audio metadata load timeout (20 seconds). Audio file load হচ্ছে না।')),20000);
    audio.onloadedmetadata=async()=>{
