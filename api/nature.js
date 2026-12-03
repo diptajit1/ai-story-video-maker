@@ -60,7 +60,7 @@ export default async function handler(req, res) {
       key, q, category: 'nature', video_type: 'film', safesearch: 'true',
       per_page: '30', min_width: '1280', min_height: '720'
     });
-    const response = await fetch('https://pixabay.com/api/videos/?' + params.toString());
+    const response = await fetch('https://pixabay.com/api/videos/?' + params.toString(), { signal: AbortSignal.timeout(9000) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Pixabay API error ' + response.status);
     const candidates = (data.hits || [])
