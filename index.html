@@ -8,7 +8,7 @@
 </style></head>
 <body><main>
 <h1>📖 AI Story Video Maker</h1><p class="sub">Text থেকে Story, Voice Narration এবং YouTube Video তৈরি করুন</p>
-<div class="pill">YouTube 16:9 · 1920 × 1080 · Simple Motion Graphics</div>
+<div class="pill">YouTube 16:9 · 1920 × 1080 · Story Images · Zoom Motion · Background Music</div>
 <label for="sourceText">আপনার Text / গল্পের বিষয় / কাহিনি লিখুন</label>
 <textarea id="sourceText" placeholder="এখানে যতটা সম্ভব বিস্তারিত Text লিখুন... Gemini সেটিকে সুন্দর Story ও Narration Script-এ রূপান্তর করবে।"></textarea>
 <p class="muted">বড় লেখা স্বয়ংক্রিয়ভাবে ছোট ছোট অংশে প্রসেস হবে। তবে Gemini API quota, Vercel function এবং browser-এর memory/time সীমা প্রযোজ্য—সম্পূর্ণ অসীম দৈর্ঘ্য নিশ্চিত করা যায় না।</p>
@@ -16,12 +16,12 @@
 <button id="generate" style="width:100%;margin-top:22px">✨ Generate Complete Story Video</button>
 <div class="progress"><div id="progressBar"></div></div><div id="status" class="status">প্রস্তুত। Text লিখে Generate চাপুন।</div>
 <section id="storyPanel" class="panel hidden"><h2>📝 Generated Story</h2><div id="storyText" style="white-space:pre-wrap;line-height:1.7"></div><button id="storyDownload" class="secondary">Download Story TXT</button></section>
-<section id="videoPanel" class="panel hidden"><h2>🎬 Your YouTube Video</h2><video id="preview" controls playsinline></video><div><a id="videoDownload" class="download" download="ai-story-video.mp4">⬇ Download Video</a><a id="audioDownload" class="download" download="story-narration.wav">⬇ Download Narration WAV</a></div><p class="muted" id="formatNote">Video MP4 (H.264 + AAC) format-এ তৈরি হবে। প্রথমবার converter-এর প্রায় ৩০ MB engine download হতে পারে।</p></section>
+<section id="videoPanel" class="panel hidden"><h2>🎬 Your YouTube Video</h2><video id="preview" controls playsinline></video><div><a id="videoDownload" class="download" download="ai-story-video.mp4">⬇ Download Video</a><a id="audioDownload" class="download" download="story-narration.wav">⬇ Download Narration WAV</a></div><p class="muted" id="formatNote">গল্পের সঙ্গে মানানসই বিনামূল্যের ছবি, Zoom/Motion এবং Background Music দিয়ে WebM ভিডিও তৈরি হবে।</p></section>
 <section id="seoPanel" class="panel hidden"><h2>🚀 YouTube Upload Details</h2><label>Title</label><textarea id="ytTitle" rows="2" style="min-height:60px"></textarea><label>Description</label><textarea id="ytDescription" rows="5" style="min-height:120px"></textarea><label>Tags</label><textarea id="ytTags" rows="2" style="min-height:70px"></textarea><label>Hashtags</label><textarea id="ytHashtags" rows="2" style="min-height:60px"></textarea><button id="seoCopy" class="secondary">Copy YouTube Details</button><h3>Thumbnail (1280 × 720)</h3><canvas id="thumb" width="1280" height="720"></canvas><a id="thumbDownload" class="download" download="youtube-thumbnail.png">⬇ Download Thumbnail</a></section>
 
 <section id="voiceEditor" class="panel">
   <h2>🎧 নিজের Video-তে Narration যোগ করুন</h2>
-  <p class="muted">একটি Video এবং একটি Narration Audio upload করুন। তারপর Add Voice to Video চাপলে দুটো একসঙ্গে MP4 Video হিসেবে download করতে পারবেন।</p>
+  <p class="muted">একটি Video এবং একটি Narration Audio upload করুন। তারপর Add Voice to Video চাপলে দুটো একসঙ্গে WebM Video হিসেবে download করতে পারবেন।</p>
   <label for="editVideo">Upload Video</label>
   <input id="editVideo" type="file" accept="video/*">
   <label for="editAudio">Upload Narration Audio</label>
@@ -29,8 +29,8 @@
   <button id="mergeVoice" type="button" style="width:100%;margin-top:18px">🎬 Add Voice to Video</button>
   <div id="mergeStatus" class="status">Video ও Audio select করুন।</div>
   <video id="mergedPreview" controls playsinline class="hidden"></video>
-  <a id="mergedDownload" class="download hidden" download="video-with-narration.mp4">⬇ Download MP4 Video with Narration</a>
-  <p class="muted">নোট: প্রথমবার MP4 converter-এর প্রায় ৩০ MB engine download হবে। Video ও Audio file-এর মোট size 500 MB-এর মধ্যে রাখুন।</p>
+  <a id="mergedDownload" class="download hidden" download="video-with-narration.webm">⬇ Download WebM Video with Narration</a>
+  <p class="muted">নোট: MP4 converter লাগে না। এই browser-based editor WebM তৈরি করে। Video ও Audio file-এর মোট size 500 MB-এর মধ্যে রাখুন।</p>
 </section>
 \n<footer>API key is used only on the server. Never put GEMINI_API_KEY in index.html.</footer>
 </main><script src="/app.js"></script></body></html>
