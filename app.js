@@ -82,8 +82,7 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
      }
      scenes.forEach(s=>{if(s.video)s.video.play().catch(()=>{})});
      rec.start(1000);requestAnimationFrame(frame);await audioCtx.resume();narrationSource.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500);narrationSource.start();
-    }catch(err){URL.revokeObjectURL(audioURL);reject(err)}
-   }catch(err){try{await audioCtx.close()}catch(closeError){}if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
+    }catch(err){try{await audioCtx.close()}catch(closeError){}if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
   }catch(err){if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
  });
 }
