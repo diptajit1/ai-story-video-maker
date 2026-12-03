@@ -10,13 +10,16 @@ function wavBlob(pcm,sampleRate=24000){const h=new ArrayBuffer(44),v=new DataVie
 async function makeNarration(story,voice,language){const chunks=splitNarration(story);const audio=[];for(let i=0;i<chunks.length;i++){setStatus(`Voice তৈরি হচ্ছে: অংশ ${i+1}/${chunks.length}`,30+25*i/chunks.length);const r=await postJSON('/api/voice',{text:chunks[i],voice,language});audio.push(b64ToBytes(r.audio));}return wavBlob(joinPCM(audio),24000)}
 function drawThumb(title){const c=$('thumb'),x=c.getContext('2d'),g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#20113f');g.addColorStop(.55,'#6540b8');g.addColorStop(1,'#e27b65');x.fillStyle=g;x.fillRect(0,0,1280,720);for(let i=0;i<22;i++){x.beginPath();x.arc((i*173)%1280,(i*97)%720,20+(i%5)*12,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.09)';x.fill()}x.fillStyle='#fff';x.font='bold 68px Arial';x.textAlign='center';const words=(title||'একটি অসাধারণ গল্প').split(' ');let lines=[],line='';for(const w of words){let t=(line+' '+w).trim();if(x.measureText(t).width>1050){lines.push(line);line=w}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>x.fillText(l,640,300+i*90));x.font='30px Arial';x.fillText('AI STORY • বাংলা গল্প',640,610);$('thumbDownload').href=c.toDataURL('image/png')}
 async function findSceneImages(story){
-  const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12);
+  const terms={'স্কুল':'school','পড়াশোনা':'student studying','পড়াশোনা':'student studying','ডাক্তার':'doctor','হাসপাতাল':'hospital','গ্রাম':'Indian village','শহর':'Indian city','নদী':'river','জঙ্গল':'forest','মা':'mother','বাবা':'father','শিশু':'child','ছেলে':'boy','মেয়ে':'girl','মেয়ে':'girl','কৃষক':'farmer','বৃষ্টি':'rain','রাত':'night','সূর্য':'sunrise','বাড়ি':'house','বাড়ি':'house','রাস্তা':'road','ট্রেন':'train','গাড়ি':'car','গাড়ি':'car','পুলিশ':'police officer','শিক্ষক':'teacher','বই':'book','বন্ধু':'friends','যুদ্ধ':'war','রাজা':'king','রানি':'queen','মন্দির':'temple','মসজিদ':'mosque','সমুদ্র':'sea','পাহাড়':'mountain','পাহাড়':'mountain','বন':'forest'};
+  const sentences=story.split(/(?<=[।.!?])\s+/).filter(s=>s.trim().length>12);
   const scenes=[];
   const chosen=sentences.slice(0,12);
   for(let i=0;i<chosen.length;i++){
-    const sentence=chosen[i].replace(/[“”"']/g,' ').trim();
+    const sentence=chosen[i].replace(/[“”\"']/g,' ').trim();
+    const matches=Object.entries(terms).filter(([bn])=>sentence.includes(bn)).map(([,en])=>en);
+    const searchTerms=matches.length?matches.slice(0,3).join(' '):sentence.slice(0,90);
     try{
-      const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(sentence.slice(0,110))+'&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=1600&format=json&origin=*';
+      const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+searchTerms)+'&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=1600&format=json&origin=*';
       const response=await fetch(url);
       if(!response.ok)throw new Error('image search failed');
       const data=await response.json();
@@ -81,7 +84,7 @@ function renderVideo(audioBlob,story){
       ctx.fillStyle='rgba(0,0,0,.24)';ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=12;
       ctx.font='bold 48px Arial';
-      const words=scene.text.split(/\\s+/);let lines=[],line='';
+      const words=scene.text.split(/\s+/);let lines=[],line='';
       for(const word of words){const test=(line+' '+word).trim();if(ctx.measureText(test).width>1500){lines.push(line);line=word}else line=test}
       if(line)lines.push(line);
       lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,960,820+i*70));
