@@ -43,9 +43,14 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
    setStatus('Pixabay থেকে মানুষবিহীন HD প্রাকৃতিক ভিডিও খোঁজা হচ্ছে...',62);
    const scenes=await findSceneImages(story);setStatus('১০/১০ দৃশ্য খোঁজা শেষ। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
    const ctx=canvas.getContext('2d'),audioCtx=new AudioContext();audioURL=URL.createObjectURL(audioBlob);
-   let audioBuffer;
-   try{audioBuffer=await audioCtx.decodeAudioData(await audioBlob.arrayBuffer())}
-   catch(decodeError){await audioCtx.close();throw new Error('Narration WAV decode করা যায়নি: '+(decodeError?.message||String(decodeError)))}
+   setStatus('Narration WAV পরীক্ষা ও Decode হচ্ছে... ফাইলের আকার: '+(audioBlob.size/1024/1024).toFixed(1)+' MB',70);
+   let audioBuffer,decodeTimer;
+   try{
+    const decodePromise=audioBlob.arrayBuffer().then(data=>audioCtx.decodeAudioData(data));
+    audioBuffer=await Promise.race([decodePromise,new Promise((_,reject)=>{decodeTimer=setTimeout(()=>reject(new Error('Narration WAV Decode 60 সেকেন্ডেও শেষ হয়নি।')),60000)})]);
+    clearTimeout(decodeTimer);
+   }catch(decodeError){clearTimeout(decodeTimer);await audioCtx.close();throw new Error('Narration WAV decode করা যায়নি: '+(decodeError?.message||String(decodeError)))}
+   setStatus('Narration Audio প্রস্তুত। এখন ভিডিও রেকর্ডিং শুরু হচ্ছে...',72);
    const duration=audioBuffer.duration;
    if(!Number.isFinite(duration)||duration<=0){await audioCtx.close();throw new Error('Narration audio duration পাওয়া যায়নি।')}
    try{
