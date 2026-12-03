@@ -54,9 +54,9 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
      const mix=audioCtx.createMediaStreamDestination();
      narrationSource.connect(mix);narrationSource.connect(audioCtx.destination);
      // Locally synthesized, royalty-free ambient music: no music API or paid service.
-     const master=audioCtx.createGain();master.gain.value=0.55;master.connect(musicGain);
      const musicMap={soft:[130.81,164.81,196,261.63],mystery:[73.42,110,146.83,174.61],inspiring:[110,164.81,220,261.63],calm:[98,146.83,196,220]};const selectedMusic=musicChoice==='auto'?(storyStyle==='mystery'?'mystery':storyStyle==='calm'?'calm':storyStyle==='educational'?'soft':'inspiring'):musicChoice;const notes=musicMap[selectedMusic]||musicMap.soft;
      const musicGain=audioCtx.createGain();musicGain.gain.value=selectedMusic==='none'?0:0.018;musicGain.connect(mix);
+     const master=audioCtx.createGain();master.gain.value=0.55;master.connect(musicGain);
 
      const oscillators=notes.map((hz,i)=>{const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type=i===0?'sine':'triangle';o.frequency.value=hz;g.gain.value=i===0?0.42:0.16;o.connect(g);g.connect(master);o.start();return o});
      mix.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
