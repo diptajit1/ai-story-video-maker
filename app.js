@@ -42,13 +42,15 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
   try{
    setStatus('Pixabay থেকে মানুষবিহীন HD প্রাকৃতিক ভিডিও খোঁজা হচ্ছে...',62);
    const scenes=await findSceneImages(story);setStatus('১০/১০ দৃশ্য খোঁজা শেষ। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
-   const ctx=canvas.getContext('2d'),audio=new Audio();audioURL=URL.createObjectURL(audioBlob);audio.preload='auto';
-   let metadataTimer=setTimeout(()=>reject(new Error('Narration audio metadata load timeout (20 seconds). Audio file load হচ্ছে না।')),20000);
-   audio.onloadedmetadata=async()=>{
-    clearTimeout(metadataTimer);
-    try{
-     const duration=audio.duration;if(!Number.isFinite(duration)||duration<=0)throw new Error('Narration audio duration পাওয়া যায়নি।');
-     const stream=canvas.captureStream(30),audioCtx=new AudioContext(),narrationSource=audioCtx.createMediaElementSource(audio),mix=audioCtx.createMediaStreamDestination();
+   const ctx=canvas.getContext('2d'),audioCtx=new AudioContext();audioURL=URL.createObjectURL(audioBlob);
+   let audioBuffer;
+   try{audioBuffer=await audioCtx.decodeAudioData(await audioBlob.arrayBuffer())}
+   catch(decodeError){await audioCtx.close();throw new Error('Narration WAV decode করা যায়নি: '+(decodeError?.message||String(decodeError)))}
+   const duration=audioBuffer.duration;
+   if(!Number.isFinite(duration)||duration<=0){await audioCtx.close();throw new Error('Narration audio duration পাওয়া যায়নি।')}
+   try{
+     const stream=canvas.captureStream(30),narrationSource=audioCtx.createBufferSource(),mix=audioCtx.createMediaStreamDestination();
+     narrationSource.buffer=audioBuffer;
      narrationSource.connect(mix);narrationSource.connect(audioCtx.destination);
      const musicMap={soft:[130.81,164.81,196,261.63],mystery:[73.42,110,146.83,174.61],inspiring:[110,164.81,220,261.63],calm:[98,146.83,196,220]},selectedMusic=musicChoice==='auto'?(storyStyle==='mystery'?'mystery':storyStyle==='calm'?'calm':storyStyle==='educational'?'soft':'inspiring'):musicChoice,notes=musicMap[selectedMusic]||musicMap.soft;
      const musicGain=audioCtx.createGain();musicGain.gain.value=selectedMusic==='none'?0:0.12;musicGain.connect(mix);
@@ -79,11 +81,9 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
       if(elapsed<duration)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf)
      }
      scenes.forEach(s=>{if(s.video)s.video.play().catch(()=>{})});
-     rec.start(1000);requestAnimationFrame(frame);await audioCtx.resume();await audio.play();audio.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500);
+     rec.start(1000);requestAnimationFrame(frame);await audioCtx.resume();narrationSource.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500);narrationSource.start();
     }catch(err){URL.revokeObjectURL(audioURL);reject(err)}
-   };
-   audio.onerror=()=>{clearTimeout(metadataTimer);URL.revokeObjectURL(audioURL);reject(new Error('Narration WAV load করা যায়নি'))};
-   audio.src=audioURL;audio.load();
+   }catch(err){try{await audioCtx.close()}catch(closeError){}if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
   }catch(err){if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
  });
 }
