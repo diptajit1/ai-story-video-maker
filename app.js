@@ -9,10 +9,99 @@ function joinPCM(chunks){let len=chunks.reduce((n,a)=>n+a.length,0),out=new Uint
 function wavBlob(pcm,sampleRate=24000){const h=new ArrayBuffer(44),v=new DataView(h);const write=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};write(0,'RIFF');v.setUint32(4,36+pcm.length,true);write(8,'WAVE');write(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,'data');v.setUint32(40,pcm.length,true);return new Blob([h,pcm],{type:'audio/wav'})}
 async function makeNarration(story,voice,language){const chunks=splitNarration(story);const audio=[];for(let i=0;i<chunks.length;i++){setStatus(`Voice তৈরি হচ্ছে: অংশ ${i+1}/${chunks.length}`,30+25*i/chunks.length);const r=await postJSON('/api/voice',{text:chunks[i],voice,language});audio.push(b64ToBytes(r.audio));}return wavBlob(joinPCM(audio),24000)}
 function drawThumb(title){const c=$('thumb'),x=c.getContext('2d'),g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#20113f');g.addColorStop(.55,'#6540b8');g.addColorStop(1,'#e27b65');x.fillStyle=g;x.fillRect(0,0,1280,720);for(let i=0;i<22;i++){x.beginPath();x.arc((i*173)%1280,(i*97)%720,20+(i%5)*12,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.09)';x.fill()}x.fillStyle='#fff';x.font='bold 68px Arial';x.textAlign='center';const words=(title||'একটি অসাধারণ গল্প').split(' ');let lines=[],line='';for(const w of words){let t=(line+' '+w).trim();if(x.measureText(t).width>1050){lines.push(line);line=w}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>x.fillText(l,640,300+i*90));x.font='30px Arial';x.fillText('AI STORY • বাংলা গল্প',640,610);$('thumbDownload').href=c.toDataURL('image/png')}
-function renderVideo(audioBlob,story){return new Promise((resolve,reject)=>{const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;const ctx=canvas.getContext('2d');const audio=new Audio();const audioURL=URL.createObjectURL(audioBlob);audio.src=audioURL;audio.preload='auto';audio.onloadedmetadata=()=>{const duration=audio.duration;if(!Number.isFinite(duration)||duration<=0){reject(new Error('Narration audio duration পাওয়া যায়নি।'));return}const stream=canvas.captureStream(30);let audioCtx,source,dest;try{audioCtx=new AudioContext();source=audioCtx.createMediaElementSource(audio);dest=audioCtx.createMediaStreamDestination();source.connect(dest);source.connect(audioCtx.destination);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){reject(new Error('Audio capture চালু করা যায়নি: '+e.message));return}const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});const pieces=[];rec.ondataavailable=e=>{if(e.data.size)pieces.push(e.data)};rec.onerror=e=>reject(e.error||new Error('Video recording failed'));rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());audioCtx.close();URL.revokeObjectURL(audioURL);resolve(new Blob(pieces,{type:'video/webm'}))};let start=0,raf;const phrases=story.split(/(?<=[।.!?])\s+/).filter(Boolean);function frame(now){if(!start)start=now;const elapsed=(now-start)/1000;const t=elapsed;const grad=ctx.createLinearGradient(0,0,1920,1080);grad.addColorStop(0,'#17102e');grad.addColorStop(.55,'#39246e');grad.addColorStop(1,'#9d526a');ctx.fillStyle=grad;ctx.fillRect(0,0,1920,1080);for(let i=0;i<35;i++){const xx=(i*211+t*(12+i%4)*((i%2)?1:-1)+2200)%1920,yy=(i*137+Math.sin(t*.5+i)*50+1080)%1080;ctx.beginPath();ctx.arc(xx,yy,12+(i%5)*8,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.10)';ctx.fill()}ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(960,440,210+Math.sin(t*1.4)*18,0,Math.PI*2);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.10)';ctx.beginPath();ctx.arc(960,440,155,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 58px Arial';ctx.fillText('AI STORY',960,180);let idx=Math.min(phrases.length-1,Math.floor(elapsed/Math.max(4,duration/Math.max(1,phrases.length))));let text=phrases[idx]||'';ctx.font='bold 48px Arial';const max=1450;let lines=[],line='';for(const w of text.split(' ')){const test=(line+' '+w).trim();if(ctx.measureText(test).width>max){lines.push(line);line=w}else line=test}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,960,790+i*68));ctx.font='30px Arial';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText('একটি গল্প • একটি অনুভূতি',960,1000);if(elapsed<duration)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf)}rec.start(1000);requestAnimationFrame(frame);audio.play().catch(e=>{rec.stop();reject(new Error('Narration playback শুরু হয়নি: '+e.message))});audio.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500)};audio.onerror=()=>reject(new Error('Narration WAV load করা যায়নি'))})}
+async function findSceneImages(story){
+  const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12);
+  const scenes=[];
+  const chosen=sentences.slice(0,12);
+  for(let i=0;i<chosen.length;i++){
+    const sentence=chosen[i].replace(/[“”"']/g,' ').trim();
+    try{
+      const url='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(sentence.slice(0,110))+'&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=1600&format=json&origin=*';
+      const response=await fetch(url);
+      if(!response.ok)throw new Error('image search failed');
+      const data=await response.json();
+      const pages=Object.values(data.query?.pages||{});
+      const usable=pages.filter(p=>p.imageinfo?.[0]?.thumburl);
+      if(usable.length){
+        const pick=usable[i%usable.length];
+        const img=new Image();img.crossOrigin='anonymous';
+        await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=pick.imageinfo[0].thumburl});
+        scenes.push({text:sentence,image:img});
+      }else scenes.push({text:sentence,image:null});
+    }catch(e){scenes.push({text:sentence,image:null})}
+  }
+  return scenes.length?scenes:[{text:story,image:null}];
+}
+function renderVideo(audioBlob,story){
+ return new Promise(async(resolve,reject)=>{
+  let audioURL='';
+  try{
+   setStatus('গল্প অনুযায়ী বিনামূল্যের ছবি খোঁজা হচ্ছে...',62);
+   const scenes=await findSceneImages(story);
+   const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+   const ctx=canvas.getContext('2d');
+   const audio=new Audio();audioURL=URL.createObjectURL(audioBlob);audio.src=audioURL;audio.preload='auto';
+   audio.onloadedmetadata=async()=>{
+    try{
+     const duration=audio.duration;
+     if(!Number.isFinite(duration)||duration<=0)throw new Error('Narration audio duration পাওয়া যায়নি।');
+     const stream=canvas.captureStream(30);
+     const audioCtx=new AudioContext();
+     const narrationSource=audioCtx.createMediaElementSource(audio);
+     const mix=audioCtx.createMediaStreamDestination();
+     narrationSource.connect(mix);narrationSource.connect(audioCtx.destination);
+     // Locally synthesized, royalty-free ambient music: no music API or paid service.
+     const musicGain=audioCtx.createGain();musicGain.gain.value=0.018;musicGain.connect(mix);
+     const master=audioCtx.createGain();master.gain.value=0.55;master.connect(musicGain);
+     const notes=[110,164.81,220,261.63];
+     const oscillators=notes.map((hz,i)=>{const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type=i===0?'sine':'triangle';o.frequency.value=hz;g.gain.value=i===0?0.42:0.16;o.connect(g);g.connect(master);o.start();return o});
+     mix.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+     const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';
+     const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
+     const pieces=[];rec.ondataavailable=e=>{if(e.data.size)pieces.push(e.data)};
+     rec.onerror=e=>reject(e.error||new Error('Video recording failed'));
+     rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());oscillators.forEach(o=>{try{o.stop()}catch(e){}});audioCtx.close();URL.revokeObjectURL(audioURL);resolve(new Blob(pieces,{type:'video/webm'}))};
+     let start=0,raf;
+     function drawCover(img,progress){
+      const w=canvas.width,h=canvas.height;
+      if(!img){const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#20143e');g.addColorStop(1,'#7650a9');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);return}
+      const scale=Math.max(w/img.width,h/img.height)*(1+0.10*progress);
+      const dw=img.width*scale,dh=img.height*scale;
+      const dx=(w-dw)/2-(dw-w)*0.08*progress,dy=(h-dh)/2-(dh-h)*0.08*progress;
+      ctx.drawImage(img,dx,dy,dw,dh);
+      const shade=ctx.createLinearGradient(0,h*.48,0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.78)');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+     }
+     function frame(now){
+      if(!start)start=now;
+      const elapsed=(now-start)/1000;
+      const index=Math.min(scenes.length-1,Math.floor(elapsed/duration*scenes.length));
+      const local=(elapsed/duration*scenes.length)-index;
+      const scene=scenes[index];
+      drawCover(scene.image,local);
+      ctx.fillStyle='rgba(0,0,0,.24)';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=12;
+      ctx.font='bold 48px Arial';
+      const words=scene.text.split(/\\s+/);let lines=[],line='';
+      for(const word of words){const test=(line+' '+word).trim();if(ctx.measureText(test).width>1500){lines.push(line);line=word}else line=test}
+      if(line)lines.push(line);
+      lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,960,820+i*70));
+      ctx.shadowBlur=0;
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='24px Arial';ctx.fillText('গল্পের দৃশ্য '+(index+1)+' / '+scenes.length,960,1010);
+      if(elapsed<duration)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf);
+     }
+     rec.start(1000);requestAnimationFrame(frame);
+     await audioCtx.resume();
+     await audio.play();
+     audio.onended=()=>setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},500);
+    }catch(err){URL.revokeObjectURL(audioURL);reject(err)}
+   };
+   audio.onerror=()=>{URL.revokeObjectURL(audioURL);reject(new Error('Narration WAV load করা যায়নি'))};
+  }catch(err){if(audioURL)URL.revokeObjectURL(audioURL);reject(err)}
+ });
+}
 
 async function createSEO(story,lang){setStatus('YouTube Title, Description ও Tags তৈরি হচ্ছে...',82);return postJSON('/api/youtube',{story:story.slice(0,18000),language:lang})}
-$('generate').addEventListener('click',async()=>{const source=$('sourceText').value.trim();if(!source){setStatus('প্রথমে আপনার Text লিখুন।');return}const btn=$('generate');btn.disabled=true;$('videoPanel').classList.add('hidden');$('seoPanel').classList.add('hidden');$('storyPanel').classList.add('hidden');try{finalStory=await makeStory(source,$('language').value,$('style').value);$('storyText').textContent=finalStory;$('storyPanel').classList.remove('hidden');setStatus('Story তৈরি হয়েছে। Voice তৈরি হচ্ছে...',30);const wav=await makeNarration(finalStory,$('voice').value,$('language').value);const wavURL=URL.createObjectURL(wav);$('audioDownload').href=wavURL;setStatus('Graphics Video render হচ্ছে। এই সময় পেজ খোলা রাখুন...',60);let video=await renderVideo(wav,finalStory);const ext='webm';$('formatNote').textContent='WebM video তৈরি হয়েছে। MP4 conversion বাদ দেওয়া হয়েছে, তাই ভিডিও সরাসরি download করতে পারবেন।';const videoURL=URL.createObjectURL(video);$('preview').src=videoURL;$('videoDownload').href=videoURL;$('videoDownload').download='ai-story-video.'+ext;$('videoDownload').textContent='⬇ Download Video ('+ext.toUpperCase()+')';$('videoPanel').classList.remove('hidden');const seo=await createSEO(finalStory,$('language').value);$('ytTitle').value=seo.title||'AI Story Video';$('ytDescription').value=seo.description||'';$('ytTags').value=(seo.tags||[]).join(', ');$('ytHashtags').value=(seo.hashtags||[]).join(' ');drawThumb(seo.thumbnailText||seo.title);$('seoPanel').classList.remove('hidden');setStatus('সম্পূর্ণ! Video, Narration, Thumbnail ও YouTube details তৈরি হয়েছে।',100)}catch(e){console.error('Story video generation error:',e);const detail=e?.message||e?.stack||String(e??'Unknown error (empty rejection)');setStatus('সমস্যা: '+detail+'\nআরও তথ্যের জন্য Browser Console (F12) দেখুন।')}finally{btn.disabled=false}});
+$('generate').addEventListener('click',async()=>{const source=$('sourceText').value.trim();if(!source){setStatus('প্রথমে আপনার Text লিখুন।');return}const btn=$('generate');btn.disabled=true;$('videoPanel').classList.add('hidden');$('seoPanel').classList.add('hidden');$('storyPanel').classList.add('hidden');try{finalStory=await makeStory(source,$('language').value,$('style').value);$('storyText').textContent=finalStory;$('storyPanel').classList.remove('hidden');setStatus('Story তৈরি হয়েছে। Voice তৈরি হচ্ছে...',30);const wav=await makeNarration(finalStory,$('voice').value,$('language').value);const wavURL=URL.createObjectURL(wav);$('audioDownload').href=wavURL;setStatus('গল্পের ছবি ও Background Music-সহ ভিডিও তৈরি হচ্ছে। পেজ খোলা রাখুন...',60);let video=await renderVideo(wav,finalStory);const ext='webm';$('formatNote').textContent='WebM ভিডিও তৈরি হয়েছে। গল্পের সঙ্গে মেলা Wikimedia Commons-এর বিনামূল্যের ছবি, Zoom/Motion এবং browser-এ তৈরি Background Music ব্যবহার করা হয়েছে। কিছু দৃশ্যে ছবি না মিললে ব্যাকগ্রাউন্ড দেখাবে।'const videoURL=URL.createObjectURL(video);$('preview').src=videoURL;$('videoDownload').href=videoURL;$('videoDownload').download='ai-story-video.'+ext;$('videoDownload').textContent='⬇ Download Video ('+ext.toUpperCase()+')';$('videoPanel').classList.remove('hidden');const seo=await createSEO(finalStory,$('language').value);$('ytTitle').value=seo.title||'AI Story Video';$('ytDescription').value=seo.description||'';$('ytTags').value=(seo.tags||[]).join(', ');$('ytHashtags').value=(seo.hashtags||[]).join(' ');drawThumb(seo.thumbnailText||seo.title);$('seoPanel').classList.remove('hidden');setStatus('সম্পূর্ণ! Video, Narration, Thumbnail ও YouTube details তৈরি হয়েছে।',100)}catch(e){console.error('Story video generation error:',e);const detail=e?.message||e?.stack||String(e??'Unknown error (empty rejection)');setStatus('সমস্যা: '+detail+'\nআরও তথ্যের জন্য Browser Console (F12) দেখুন।')}finally{btn.disabled=false}});
 $('storyDownload').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([finalStory],{type:'text/plain;charset=utf-8'}));a.download='ai-story.txt';a.click()};$('seoCopy').onclick=async()=>{const s=`TITLE\n${$('ytTitle').value}\n\nDESCRIPTION\n${$('ytDescription').value}\n\nTAGS\n${$('ytTags').value}\n\nHASHTAGS\n${$('ytHashtags').value}`;await navigator.clipboard.writeText(s);setStatus('YouTube details clipboard-এ copy হয়েছে।',100)};
 
 
