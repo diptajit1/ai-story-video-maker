@@ -47,7 +47,7 @@ function drawThumb(title){
  $('thumbDownload').href=c.toDataURL('image/png');
 }
 async function findSceneImages(story){
- const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12);
+ const sentences=story.split(/(?<=[।.!?])\s+/).filter(s=>s.trim().length>12);
  const totalScenes=100,chosen=[];
  for(let i=0;i<totalScenes;i++){
   const from=Math.floor(i*sentences.length/totalScenes);
