@@ -39,7 +39,7 @@ async function findSceneImages(story){
   }
  }
  const workers=Promise.all(Array.from({length:6},()=>worker()));
- await Promise.race([workers,new Promise(resolve=>setTimeout(resolve,150000))]);
+ await Promise.race([workers,new Promise(resolve=>setTimeout(resolve,240000))]);
  for(let i=0;i<chosen.length;i++)if(!scenes[i])scenes[i]={text:chosen[i].trim()};
  setStatus('১০০/১০০ দৃশ্যের খোঁজ শেষ। এখন narration audio প্রস্তুত করা হচ্ছে...',68);
  return scenes;
