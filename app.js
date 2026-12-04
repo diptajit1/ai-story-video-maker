@@ -98,6 +98,9 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
    setStatus('Narration Audio প্রস্তুত। এখন ভিডিও রেকর্ডিং শুরু হচ্ছে...',72);
    const duration=audioBuffer.duration;
    if(!Number.isFinite(duration)||duration<=0){await audioCtx.close();throw new Error('Narration audio duration পাওয়া যায়নি।')}
+   const sceneWeights=scenes.map(s=>Math.max(1,(s.text||'').replace(/\s/g,'' ).length));
+   const totalWeight=sceneWeights.reduce((a,b)=>a+b,0);let runningTime=0;
+   const sceneTimeline=scenes.map((s,i)=>{const start=runningTime;runningTime+=duration*sceneWeights[i]/totalWeight;return {start,end:runningTime}});
    try{
      const stream=canvas.captureStream(30),narrationSource=audioCtx.createBufferSource(),mix=audioCtx.createMediaStreamDestination();
      narrationSource.buffer=audioBuffer;
@@ -126,8 +129,8 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
       const shade=ctx.createLinearGradient(0,h*.48,0,h);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
      }
      function frame(now){
-      if(!start)start=now;const elapsed=(now-start)/1000,index=Math.min(scenes.length-1,Math.floor(elapsed/duration*scenes.length)),local=(elapsed/duration*scenes.length)-index,scene=scenes[index];
-      if(scene.video&&scene.video!==activeSceneVideo){if(activeSceneVideo)activeSceneVideo.pause();activeSceneVideo=scene.video;activeSceneVideo.play().catch(()=>{})}else if(!scene.video&&activeSceneVideo){activeSceneVideo.pause();activeSceneVideo=null}drawCover(scene,local);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.font='bold 48px Arial';const words=scene.text.split(/\s+/);let lines=[],line='';for(const word of words){const test=(line+' '+word).trim();if(ctx.measureText(test).width>1500){lines.push(line);line=word}else line=test}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,960,820+i*70));ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='24px Arial';ctx.fillText('গল্পের দৃশ্য '+(index+1)+' / '+scenes.length,960,1010);
+      if(!start)start=now;const elapsed=Math.min(duration,(now-start)/1000);let index=sceneTimeline.findIndex(t=>elapsed>=t.start&&elapsed<t.end);if(index<0)index=scenes.length-1;const scene=scenes[index],timeline=sceneTimeline[index],local=Math.max(0,Math.min(1,(elapsed-timeline.start)/Math.max(.01,timeline.end-timeline.start)));
+      if(scene.video&&scene.video!==activeSceneVideo){if(activeSceneVideo)activeSceneVideo.pause();activeSceneVideo=scene.video;activeSceneVideo.play().catch(()=>{})}else if(!scene.video&&activeSceneVideo){activeSceneVideo.pause();activeSceneVideo=null}drawCover(scene,local);ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.textAlign='center';ctx.textBaseline='middle';const words=scene.text.split(/\s+/);let lines=[],line='';ctx.font='bold 52px Arial';for(const word of words){const test=(line+' '+word).trim();if(ctx.measureText(test).width>1450&&line){lines.push(line);line=word}else line=test}if(line)lines.push(line);const visibleLines=lines.slice(0,4),lineHeight=68,blockHeight=visibleLines.length*lineHeight+54,boxY=(canvas.height-blockHeight)/2;ctx.fillStyle='rgba(8,12,24,.48)';ctx.beginPath();ctx.roundRect(130,boxY,1660,blockHeight,26);ctx.fill();ctx.shadowColor='#000';ctx.shadowBlur=10;ctx.fillStyle='#fff';ctx.font='bold 52px Arial';visibleLines.forEach((l,i)=>ctx.fillText(l,960,boxY+36+i*lineHeight+lineHeight/2));ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='24px Arial';ctx.fillText('গল্পের দৃশ্য '+(index+1)+' / '+scenes.length,960,1010);
       if(elapsed<duration)raf=requestAnimationFrame(frame);else cancelAnimationFrame(raf)
      }
      let activeSceneVideo=null;
