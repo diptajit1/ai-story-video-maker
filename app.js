@@ -11,7 +11,7 @@ async function makeNarration(story,voice,language){const chunks=splitNarration(s
 function drawThumb(title){
  const c=$('thumb'),x=c.getContext('2d'),w=1280,h=720;
  const text=String(title||finalStory.slice(0,100)||'একটি অসাধারণ গল্প');
- let seed=0;for(let i=0;i<text.length;i++)seed=(seed*31+text.charCodeAt(i))>>>0;
+ let seed=0;const seedText=text+' '+String(finalStory||'');for(let i=0;i<seedText.length;i++)seed=(seed*31+seedText.charCodeAt(i))>>>0;
  const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  const palettes=[
   ['#173d75','#56a8cf','#f6d78b','#276b65','#183f42'],
