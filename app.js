@@ -11,7 +11,7 @@ async function makeNarration(story,voice,language){const chunks=splitNarration(s
 function drawThumb(title){const c=$('thumb'),x=c.getContext('2d'),g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#20113f');g.addColorStop(.55,'#6540b8');g.addColorStop(1,'#e27b65');x.fillStyle=g;x.fillRect(0,0,1280,720);for(let i=0;i<22;i++){x.beginPath();x.arc((i*173)%1280,(i*97)%720,20+(i%5)*12,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.09)';x.fill()}x.fillStyle='#fff';x.font='bold 68px Arial';x.textAlign='center';const words=(title||'একটি অসাধারণ গল্প').split(' ');let lines=[],line='';for(const w of words){let t=(line+' '+w).trim();if(x.measureText(t).width>1050){lines.push(line);line=w}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>x.fillText(l,640,300+i*90));x.font='30px Arial';x.fillText('AI STORY • বাংলা গল্প',640,610);$('thumbDownload').href=c.toDataURL('image/png')}
 async function findSceneImages(story){
  const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12);
- const totalScenes=50,chosen=[];
+ const totalScenes=100,chosen=[];
  for(let i=0;i<totalScenes;i++){
   const from=Math.floor(i*sentences.length/totalScenes);
   const to=Math.max(from+1,Math.floor((i+1)*sentences.length/totalScenes));
@@ -41,7 +41,7 @@ async function findSceneImages(story){
  const workers=Promise.all(Array.from({length:6},()=>worker()));
  await Promise.race([workers,new Promise(resolve=>setTimeout(resolve,150000))]);
  for(let i=0;i<chosen.length;i++)if(!scenes[i])scenes[i]={text:chosen[i].trim()};
- setStatus('৫০/৫০ দৃশ্যের খোঁজ শেষ। এখন narration audio প্রস্তুত করা হচ্ছে...',68);
+ setStatus('১০০/১০০ দৃশ্যের খোঁজ শেষ। এখন narration audio প্রস্তুত করা হচ্ছে...',68);
  return scenes;
 }
 function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
@@ -49,7 +49,7 @@ function renderVideo(audioBlob,story,musicChoice='auto',storyStyle='inspiring'){
   let audioURL='';
   try{
    setStatus('Pixabay থেকে মানুষবিহীন HD প্রাকৃতিক ভিডিও খোঁজা হচ্ছে...',62);
-   const scenes=await findSceneImages(story);setStatus('৫০টি দৃশ্য প্রস্তুত। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+   const scenes=await findSceneImages(story);setStatus('১০০টি দৃশ্য প্রস্তুত। এখন narration audio লোড করে ভিডিও তৈরি হচ্ছে...',68);const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
    const ctx=canvas.getContext('2d'),audioCtx=new AudioContext();audioURL=URL.createObjectURL(audioBlob);
    setStatus('Narration WAV পরীক্ষা ও Decode হচ্ছে... ফাইলের আকার: '+(audioBlob.size/1024/1024).toFixed(1)+' MB',70);
    let audioBuffer,decodeTimer;
