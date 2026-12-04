@@ -8,7 +8,44 @@ function b64ToBytes(b64){const bin=atob(b64),a=new Uint8Array(bin.length);for(le
 function joinPCM(chunks){let len=chunks.reduce((n,a)=>n+a.length,0),out=new Uint8Array(len),off=0;for(const a of chunks){out.set(a,off);off+=a.length}return out}
 function wavBlob(pcm,sampleRate=24000){const h=new ArrayBuffer(44),v=new DataView(h);const write=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};write(0,'RIFF');v.setUint32(4,36+pcm.length,true);write(8,'WAVE');write(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,'data');v.setUint32(40,pcm.length,true);return new Blob([h,pcm],{type:'audio/wav'})}
 async function makeNarration(story,voice,language){const chunks=splitNarration(story);const audio=[];for(let i=0;i<chunks.length;i++){setStatus(`Voice তৈরি হচ্ছে: অংশ ${i+1}/${chunks.length}`,30+25*i/chunks.length);const r=await postJSON('/api/voice',{text:chunks[i],voice,language});audio.push(b64ToBytes(r.audio));}return wavBlob(joinPCM(audio),24000)}
-function drawThumb(title){const c=$('thumb'),x=c.getContext('2d'),g=x.createLinearGradient(0,0,1280,720);g.addColorStop(0,'#20113f');g.addColorStop(.55,'#6540b8');g.addColorStop(1,'#e27b65');x.fillStyle=g;x.fillRect(0,0,1280,720);for(let i=0;i<22;i++){x.beginPath();x.arc((i*173)%1280,(i*97)%720,20+(i%5)*12,0,Math.PI*2);x.fillStyle='rgba(255,255,255,.09)';x.fill()}x.fillStyle='#fff';x.font='bold 68px Arial';x.textAlign='center';const words=(title||'একটি অসাধারণ গল্প').split(' ');let lines=[],line='';for(const w of words){let t=(line+' '+w).trim();if(x.measureText(t).width>1050){lines.push(line);line=w}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>x.fillText(l,640,300+i*90));x.font='30px Arial';x.fillText('AI STORY • বাংলা গল্প',640,610);$('thumbDownload').href=c.toDataURL('image/png')}
+function drawThumb(title){
+ const c=$('thumb'),x=c.getContext('2d'),w=1280,h=720;
+ const text=String(title||finalStory.slice(0,100)||'একটি অসাধারণ গল্প');
+ let seed=0;for(let i=0;i<text.length;i++)seed=(seed*31+text.charCodeAt(i))>>>0;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const palettes=[
+  ['#173d75','#56a8cf','#f6d78b','#276b65','#183f42'],
+  ['#542d80','#d66e91','#ffd17c','#4f9b75','#254b54'],
+  ['#174e65','#72c4ad','#ffe19a','#55956a','#244d46'],
+  ['#3c397d','#8d82c8','#ffbd85','#477e9b','#243b5b'],
+  ['#6b3c55','#e79b72','#ffe0a2','#668d68','#354d48']
+ ];
+ const p=palettes[Math.floor(rnd()*palettes.length)];
+ const sky=x.createLinearGradient(0,0,0,h);sky.addColorStop(0,p[0]);sky.addColorStop(.68,p[1]);sky.addColorStop(1,p[2]);x.fillStyle=sky;x.fillRect(0,0,w,h);
+ // glowing moon / sun
+ const cx=180+rnd()*920,cy=105+rnd()*125,r=48+rnd()*34;
+ const glow=x.createRadialGradient(cx,cy,4,cx,cy,r*2.8);glow.addColorStop(0,'rgba(255,239,177,.95)');glow.addColorStop(1,'rgba(255,225,150,0)');
+ x.fillStyle=glow;x.fillRect(cx-r*3,cy-r*3,r*6,r*6);x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle='#ffe7a6';x.fill();
+ // distant mountains
+ for(let layer=0;layer<3;layer++){const base=400+layer*70;x.beginPath();x.moveTo(0,h);for(let xx=0;xx<=w+40;xx+=40){const yy=base-70-rnd()*130;x.lineTo(xx,yy)}x.lineTo(w,h);x.closePath();x.fillStyle=['#526e91','#365f70',p[3]][layer];x.fill()}
+ // forest silhouettes
+ for(let i=0;i<42;i++){const tx=i*34-10,th=80+rnd()*150;x.fillStyle=i%2?p[4]:'#204d49';x.beginPath();x.moveTo(tx,590-th);x.lineTo(tx-28,590-th*.35);x.lineTo(tx-12,590-th*.35);x.lineTo(tx-37,590);x.lineTo(tx+37,590);x.lineTo(tx+12,590-th*.35);x.lineTo(tx+28,590-th*.35);x.closePath();x.fill()}
+ // winding river/path
+ x.beginPath();x.moveTo(420,720);x.bezierCurveTo(520,600,690,620,720,520);x.bezierCurveTo(780,430,930,480,1000,390);x.lineTo(1110,430);x.bezierCurveTo(1010,560,830,540,810,650);x.bezierCurveTo(760,690,650,710,610,720);x.closePath();x.fillStyle='rgba(109,205,220,.82)';x.fill();
+ // story cottage, varying placement
+ const hx=250+rnd()*650,hy=420+rnd()*35;x.fillStyle='#654333';x.fillRect(hx,hy,190,125);x.fillStyle='#f4bd70';x.beginPath();x.moveTo(hx-22,hy+8);x.lineTo(hx+95,hy-82);x.lineTo(hx+212,hy+8);x.closePath();x.fill();x.fillStyle='#ffd77d';x.fillRect(hx+28,hy+40,34,48);x.fillRect(hx+126,hy+40,34,48);x.fillStyle='#51352c';x.fillRect(hx+82,hy+65,35,60);
+ // foreground flowers and glowing fireflies
+ for(let i=0;i<75;i++){const fx=rnd()*w,fy=570+rnd()*150;x.beginPath();x.arc(fx,fy,2+rnd()*3,0,Math.PI*2);x.fillStyle=['#ffe59a','#ff9bb1','#e7f5c0'][i%3];x.fill()}
+ for(let i=0;i<25;i++){const fx=rnd()*w,fy=250+rnd()*300;x.beginPath();x.arc(fx,fy,2+rnd()*2,0,Math.PI*2);x.fillStyle='rgba(255,239,164,.8)';x.fill()}
+ // readable title panel
+ const shade=x.createLinearGradient(0,430,0,720);shade.addColorStop(0,'rgba(8,18,35,0)');shade.addColorStop(1,'rgba(8,18,35,.88)');x.fillStyle=shade;x.fillRect(0,410,w,310);
+ x.textAlign='center';x.textBaseline='middle';x.shadowColor='#111';x.shadowBlur=12;
+ let words=text.replace(/\s+/g,' ').trim().split(' '),lines=[],line='';
+ for(const word of words){const next=(line+' '+word).trim();x.font='bold 64px Arial';if(x.measureText(next).width>1120&&line){lines.push(line);line=word}else line=next}
+ if(line)lines.push(line);const shown=lines.slice(0,2);x.fillStyle='#fff';x.font='bold 64px Arial';shown.forEach((v,i)=>x.fillText(v,640,565+i*76));
+ x.shadowBlur=0;x.font='bold 24px Arial';x.fillStyle='#ffe6a4';x.fillText('একটি নতুন গল্প',640,680);
+ $('thumbDownload').href=c.toDataURL('image/png');
+}
 async function findSceneImages(story){
  const sentences=story.split(/(?<=[।.!?])\\s+/).filter(s=>s.trim().length>12);
  const totalScenes=100,chosen=[];
