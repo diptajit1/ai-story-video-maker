@@ -4,10 +4,13 @@ export const config = { maxDuration: 30 };
 function chooseQuery(text, index) {
   const t = String(text || '').toLowerCase();
   const rules = [
+    [/ডাকপিয়ন|ডাকপিয়ন|ডাকঘর|পোস্টম্যান|চিঠি|খাম|পোস্ট অফিস|postman|mailman|letter|envelope|post office/, 'postman delivering letter in rural village'],
+    [/অপেক্ষা|ফিরে এল|ফিরে আস|ফিরে গেল|দরজায়|দরজায়|বারান্দা|বাড়ির সামনে|বাড়ির সামনে|waiting|returning home|front door|porch/, 'elderly woman waiting at village house doorway'],
+    [/রাত|অন্ধকার|মধ্যরাত|ঝড়|ঝড়|বিদ্যুৎ চমক|night|darkness|midnight|storm|lightning/, 'rainy night village street cinematic'],
     [/স্কুল|শিক্ষক|ছাত্র|ছাত্রী|পড়াশোনা|পড়াশোনা|বিদ্যালয়|বিদ্যালয়|school|teacher|student|classroom/, 'school classroom teacher students'],
     [/হাসপাতাল|ডাক্তার|রোগী|নার্স|চিকিৎসা|hospital|doctor|nurse|patient/, 'doctor nurse hospital patient'],
     [/কৃষক|চাষ|ধানক্ষেত|ফসল|জমি|farmer|farming|harvest|rice field/, 'farmer working farm field harvest'],
-    [/বাবা|মা|পরিবার|ছেলে|মেয়ে|মেয়ে|শিশু|বাচ্চা|father|mother|family|child|children|son|daughter/, 'family people home daily life'],
+    [/বাবা|মা|পরিবার|ছেলে|মেয়ে|মেয়ে|শিশু|বাচ্চা|father|mother|family|child|children|son|daughter/, 'mother and adult son emotional family reunion at home'],
     [/বৃদ্ধ|বৃদ্ধা|বয়স্ক|বয়স্ক|দাদু|দিদা|grandfather|grandmother|elderly|old man|old woman/, 'elderly person walking sitting'],
     [/বন্ধু|বন্ধুত্ব|বন্ধুরা|friend|friends/, 'friends talking walking together'],
     [/বিয়ে|বিবাহ|বিবাহিত|wedding|marriage/, 'wedding ceremony people'],
@@ -49,7 +52,7 @@ export default async function handler(req, res) {
     const { text = '', sceneIndex = 0 } = req.body || {};
     const index = Number.isInteger(sceneIndex) && sceneIndex >= 0 ? sceneIndex : 0;
     const q = chooseQuery(text, index);
-    const params = new URLSearchParams({ key, q, video_type: 'film', safesearch: 'true', per_page: '50', min_width: '1280', min_height: '720' });
+    const params = new URLSearchParams({ key, q, video_type: 'film', safesearch: 'true', per_page: '50', page: String(index + 1), min_width: '1280', min_height: '720' });
     const response = await fetch('https://pixabay.com/api/videos/?' + params.toString(), { signal: AbortSignal.timeout(9000) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Pixabay API error ' + response.status);
@@ -60,7 +63,7 @@ export default async function handler(req, res) {
       return { item, file: options[0] };
     }).filter(x => x.file);
     if (!candidates.length) return res.status(200).json({ videoUrl: null, query: q, reason: 'No matching HD video found' });
-    const selected = candidates[index % candidates.length];
+    const selected = candidates[0];
     return res.status(200).json({
       videoUrl: selected.file.url, width: selected.file.width, height: selected.file.height,
       sourceUrl: selected.item.pageURL,
